@@ -61,6 +61,13 @@ plain file name of at most 255 bytes), after which the plugin may delete its fil
 keeps `ref` in its state and lists it in `oscairn.asset-dependencies`. False with a reason on
 failure.
 
+A host may accept less from a plugin it runs in another process. Oscairn takes from a plugin in a
+worker process only a plain file (no link, folder or FIFO) in the temporary folder, where a plugin
+writes what it makes. That file is always copied, never referenced in place, even when it lies in a
+library; it is read once, through the host's own open of it, and refused when it changes while it is
+read. A copied file over 512 MiB, or one that would leave the user library's disk under 256 MiB
+free, is refused from any plugin.
+
 ### `bool resolve_sample(host, const oscairn_asset_ref_t* ref, char* path, path_capacity, oscairn_sample_location_t* location, char* message, message_capacity)` (draft 4)
 
 Draft 4 adds items kept by content and named by their id rather than files. A reference whose
