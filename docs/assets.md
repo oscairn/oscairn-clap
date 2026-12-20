@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| IDs | Host extension `OSCAIRN_EXT_ASSETS` = `"oscairn.assets/draft-5"` (also answered: `draft-4`, `draft-3`, `draft-2`, `draft-1`); plugin extension `OSCAIRN_EXT_ASSET_DEPENDENCIES` = `"oscairn.asset-dependencies/draft-2"` (also read: `draft-1`) |
+| IDs | Host extension `OSCAIRN_EXT_ASSETS` = `"oscairn.assets/draft-5"` (also answered: `draft-4`, `draft-3`, `draft-2`, `draft-1`); plugin extensions `OSCAIRN_EXT_ASSET_DEPENDENCIES` = `"oscairn.asset-dependencies/draft-2"` (also read: `draft-1`) and `OSCAIRN_EXT_ITEM_CHOICE` = `"oscairn.item-choice/draft-1"` |
 | Header | [`assets.h`](../include/oscairn-clap/assets.h) |
 | Design | Oscairn [RFC 0009](https://github.com/oscairn/oscairn/blob/main/docs/rfcs/0009-sound-assets-and-dependencies.md), asset packages in [the library archive format](https://github.com/oscairn/oscairn/blob/main/docs/library-archive.md#asset-packages) |
 | Example | [`examples/assets/`](../examples/assets/) |
@@ -26,7 +26,7 @@ typedef struct oscairn_asset_ref {
 | Side | Implements |
 | --- | --- |
 | Host | `oscairn_host_assets_t`: `resolve`, `library_root` (draft 2), `create` (draft 3), `resolve_sample` (draft 4), `item_count` and `item_get` (draft 5), from `clap_host.get_extension(OSCAIRN_EXT_ASSETS)`, and from a preset indexer's `get_extension` |
-| Plugin | `oscairn_plugin_asset_dependencies_t`: `count` and `get` (required), `optional` (draft 2, may be null) |
+| Plugin | `oscairn_plugin_asset_dependencies_t`: `count` and `get` (required), `optional` (draft 2, may be null); `oscairn_plugin_item_choice_t`: `set_item` and `get_item` (both required when offered) |
 
 ## Host functions (the plugin calls them)
 
@@ -141,6 +141,24 @@ missing **optional** one gives a notice, and the plugin's `resolve` of it fails,
 fallback. An exported Performance or Sound carries each recorded asset once, whatever library it
 came from, an installed asset library (packed with `oscairn-sign asset-package`) included, with
 that library's license and attribution files.
+
+### `oscairn.item-choice/draft-1` (the host's model picker)
+
+For a plugin whose layout declares `item-picker` elements (Oscairn
+[RFC 0052](https://github.com/oscairn/oscairn/blob/main/docs/rfcs/0052-models-as-library-items.md)),
+the host draws the picker and hands each choice to the plugin on the main thread while audio may be
+running (never while the host is inside another call to this plugin). A table without `set_item` or
+`get_item` is refused at load (`"Incomplete item-choice interface"`).
+
+| Function | Does |
+| --- | --- |
+| `bool set_item(plugin, const char* picker, const char* type, const oscairn_item_t* item, char* message, uint32_t message_capacity)` | `picker` is an `item-picker`'s id in the plugin's layout, `type` its item type. `item` is a draft-5 item the host resolved (read-only `path`, host-computed `sha256`), or `NULL` for the plugin's built-in choice (never refused). Returns true once the plugin has read and checked the document (bounded at 4 MiB), plays it for that picker from one of its next `process()` blocks (published through a one-slot atomic mailbox without RT allocations or locks, retiring the old model to `on_main_thread` via `clap_host.request_callback`; or swapped directly when inactive), updates its state and calls `clap_host_state.mark_dirty`. Returns false to refuse (unknown picker or type, unsupported version, malformed document, or a model that does not fit the current mode): nothing changes and a UTF-8 reason of at most `message_capacity` bytes is written to `message` |
+| `bool get_item(plugin, const char* picker, char* id, char* sha256)` | Copies the picker's current choice into `id` and `sha256` (each 65 bytes, NUL-terminated) and returns true; false for the built-in choice or a picker it does not have |
+
+For a mode-filtered picker, `process()` plays the built-in choice from the block a mode change no
+longer fits the current item, without waiting for the host's main-thread `set_item`. In Oscairn,
+each `set_item` and `get_item` works from a plugin in the engine's process and from one in a worker
+process.
 
 ## Patches with asset paths
 
