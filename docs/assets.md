@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| IDs | Host extension `OSCAIRN_EXT_ASSETS` = `"oscairn.assets/draft-4"` (also answered: `draft-3`, `draft-2`, `draft-1`); plugin extension `OSCAIRN_EXT_ASSET_DEPENDENCIES` = `"oscairn.asset-dependencies/draft-2"` (also read: `draft-1`) |
+| IDs | Host extension `OSCAIRN_EXT_ASSETS` = `"oscairn.assets/draft-5"` (also answered: `draft-4`, `draft-3`, `draft-2`, `draft-1`); plugin extension `OSCAIRN_EXT_ASSET_DEPENDENCIES` = `"oscairn.asset-dependencies/draft-2"` (also read: `draft-1`) |
 | Header | [`assets.h`](../include/oscairn-clap/assets.h) |
 | Design | Oscairn [RFC 0009](https://github.com/oscairn/oscairn/blob/main/docs/rfcs/0009-sound-assets-and-dependencies.md), asset packages in [the library archive format](https://github.com/oscairn/oscairn/blob/main/docs/library-archive.md#asset-packages) |
 | Example | [`examples/assets/`](../examples/assets/) |
@@ -25,13 +25,13 @@ typedef struct oscairn_asset_ref {
 
 | Side | Implements |
 | --- | --- |
-| Host | `oscairn_host_assets_t`: `resolve`, `library_root` (draft 2), `create` (draft 3), `resolve_sample` (draft 4), from `clap_host.get_extension(OSCAIRN_EXT_ASSETS)`, and from a preset indexer's `get_extension` |
+| Host | `oscairn_host_assets_t`: `resolve`, `library_root` (draft 2), `create` (draft 3), `resolve_sample` (draft 4), `item_count` and `item_get` (draft 5), from `clap_host.get_extension(OSCAIRN_EXT_ASSETS)`, and from a preset indexer's `get_extension` |
 | Plugin | `oscairn_plugin_asset_dependencies_t`: `count` and `get` (required), `optional` (draft 2, may be null) |
 
 ## Host functions (the plugin calls them)
 
 All are **main thread**. Called from another thread, `resolve`, `create` and `resolve_sample` return false with a
-reason and `library_root` returns false.
+reason, `library_root` and `item_get` return false, and `item_count` returns 0.
 
 ### `bool resolve(host, oscairn_asset_ref_t* ref, char* path, path_capacity, char* message, message_capacity)`
 
@@ -83,9 +83,46 @@ record's start to the end of its preload window: read these first), which with t
 plugin holds the sound prepared: packs are appended to, never rewritten. An in-memory lookup, cheap
 enough for every sample of a sound. False with a reason on failure.
 
-From an indexer, `resolve`, `create` and `resolve_sample` are null. Oscairn answers
-drafts 1 to 4 with the same table (each draft's struct is a prefix of the next); an indexer answers
-drafts 2 to 4, and only when the scan has an asset store.
+### `uint32_t item_count(host, const char* type, uint32_t max_version)` and `bool item_get(host, uint32_t index, oscairn_item_t* item)` (draft 5)
+
+The installed library items of an item type, for a plugin whose models (an organ's voicings, a
+rotary's models) are library items of a type its package declares (Oscairn
+[RFC 0052](https://github.com/oscairn/oscairn/blob/main/docs/rfcs/0052-models-as-library-items.md)).
+`item_count` takes a snapshot of the items of `type` (an item type's ID, at most 128 bytes) whose
+document version is at most `max_version` (0: any), ordered by name, then id, then sha256, then
+library, bytewise, and returns how many it holds, at most `OSCAIRN_ITEMS_MAX` (1024: a count of
+exactly that may mean more). It replaces this instance's earlier snapshot: the snapshot belongs to
+the `clap_host_t`, so two instances never overwrite each other's, and it is freed with the instance.
+`item_get` copies entry `index` of the latest snapshot into `item` and returns true; false past its
+end or when there is none. An unknown or malformed type gives 0.
+
+```c
+typedef struct oscairn_item {
+    char type[129];    /* the type's ID, as asked */
+    char id[65];       /* the item's info id, at most 64 bytes */
+    char name[257];    /* its info name, UTF-8, at most 256 bytes, no control characters */
+    char sha256[65];   /* its contents' SHA-256 as the host computed it, 64 lowercase hex digits */
+    char library[65];  /* the installed library holding it; empty: the user's own storage */
+    char path[1024];   /* its document's absolute path, read-only */
+    uint32_t version;  /* its document's version */
+} oscairn_item_t;
+```
+
+An item whose id, name or path does not fit is left out, never cut short. The host computes the
+hash; it never takes one a file claims. Paths are read-only and stay valid while the item is
+installed. A snapshot is not a live list: an install between two lists changes the next one, and the
+host pushes nothing, so list again when your chooser opens. List while loading a state or opening
+your chooser, never from `process()` or `activate()`: there `item_count` returns 0 and does nothing,
+allocating nothing. Treat every listed document as hostile input: unsigned and user-made items are
+listed like any other.
+
+On a host without draft 5 (`get_extension` returns null for it), ask for `draft-4` and read your
+models from your own folder beside the plugin file. In Oscairn the list works from a plugin in the
+engine's process and from one in a worker process, with the same answers.
+
+From an indexer, `resolve`, `create`, `resolve_sample`, `item_count` and `item_get` are null.
+Oscairn answers drafts 1 to 5 with the same table (each draft's struct is a prefix of the next); an
+indexer answers drafts 2 to 5, and only when the scan has an asset store.
 
 ## Plugin functions (the host calls them)
 
