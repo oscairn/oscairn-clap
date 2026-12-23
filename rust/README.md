@@ -47,7 +47,7 @@ Wrapped (`oscairn-clap`):
   in the headers, generated from the bindings.
 
 Raw only (`oscairn-clap-sys`): everything else — sound contexts and snapshots, assets and
-asset-dependencies, memory, effect contexts, param-target, beat, harmony, hardware — as
+asset-dependencies, memory, effect contexts, param-target, beat, harmony, widget-data, hardware — as
 generated structs, tables and constants. Implement their tables directly if you need them.
 
 ## Building the bindings
