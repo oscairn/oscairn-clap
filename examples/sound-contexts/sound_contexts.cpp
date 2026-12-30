@@ -232,7 +232,7 @@ namespace
 #ifdef OSCAIRN_EXAMPLE_SNAPSHOTS
     // Instant Performance changes are one more table and one get_extension line (docs/plugin-porting.md,
     // "Instant Performance changes"): the SDK prepares a snapshot's sounds beside the playing ones.
-    const oscairn_plugin_sound_snapshots_t soundSnapshots{Synth::prepareSnapshot, Synth::setRingOut, Synth::chokeRetiring, nullptr, nullptr};
+    const oscairn_plugin_sound_snapshots_t soundSnapshots{Synth::prepareSnapshot, Synth::setRingOut, Synth::chokeRetiring, nullptr, nullptr, nullptr, nullptr};
 #endif
 
     const clap_plugin_t* create()

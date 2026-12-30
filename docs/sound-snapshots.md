@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| ID | `OSCAIRN_EXT_SOUND_SNAPSHOTS` = `"oscairn.sound-snapshots/draft-4"` (plugin extension) |
+| ID | `OSCAIRN_EXT_SOUND_SNAPSHOTS` = `"oscairn.sound-snapshots/draft-5"` (also read: `OSCAIRN_EXT_SOUND_SNAPSHOTS_DRAFT_4` = `"oscairn.sound-snapshots/draft-4"`) (plugin extension) |
 | Header | [`sound-contexts.h`](../include/oscairn-clap/sound-contexts.h) |
 | Requires | [`oscairn.sound-contexts`](sound-contexts.md) with its `state` |
 | SDK helper | [`sound-contexts-plugin.hpp`](sound-contexts-plugin.md) implements all of it |
@@ -24,12 +24,12 @@ Three things a native instrument can do with whole snapshots (what `state->save`
 
 | Side | Implements |
 | --- | --- |
-| Plugin | `oscairn_plugin_sound_snapshots_t`: `prepare` (required); `ring_out` and `choke_retiring` (optional, together); `save_sound` and `sound_values` (optional, draft 4; both needed for sharing) |
+| Plugin | `oscairn_plugin_sound_snapshots_t`: `prepare` (required); `ring_out` and `choke_retiring` (optional, together); `save_sound` and `sound_values` (optional, draft 4; both needed for sharing); `context_bus_count` and `context_outputs` (optional, draft 5, together) |
 | Host | Calls them; routes the ring-out buffer; decides which parts share an instance |
 
 Oscairn asks for the extension only when `oscairn.sound-contexts` gives a `state`. A table without
-`prepare`, or with only one of `ring_out` and `choke_retiring`, is refused at load ("Invalid
-sound-snapshot interface").
+`prepare`, with only one of `ring_out` and `choke_retiring`, or (in draft 5) with only one of
+`context_bus_count` and `context_outputs` is refused at load ("Invalid sound-snapshot interface").
 
 ## Functions
 
@@ -85,6 +85,23 @@ values (every writable parameter's) and returns how many it has; 0 for an unknow
 selected on a MIDI channel (whose values the audio thread may be changing). Oscairn uses it to
 show the values of the sound a shared part plays; it may ask for a selected sound, and takes 0 as
 "use what was saved".
+
+### `uint32_t context_bus_count(plugin)` (draft 5, optional)
+
+Returns how many stereo (2-channel) shared context output buses the plugin supports outside its
+CLAP audio output ports (capped at 64, e.g. 8 for buses 1..8 matching `OSCAIRN_ROLE_OUTPUT_BUS`;
+0 if none). Constant for the instance lifetime. Must be paired with `context_outputs` (both
+non-null or both null).
+
+### `void context_outputs(plugin, const clap_audio_buffer_t* buffers, uint32_t count)` (draft 5, optional, required with `context_bus_count`)
+
+**Audio thread, immediately before every `process` call** (like `ring_out`), passing `count`
+zeroed 2-channel (`data32`) `clap_audio_buffer_t` structs of that call's `frames_count` (1-based:
+`buffers[0]` is bus 1, `buffers[n - 1]` is bus `n`), or null/0 for none. Valid only until that
+`process` returns; a `process` not preceded by a call has none. Only store the pointer and count:
+no allocation, lock or blocking. When provided, a sound whose `OSCAIRN_ROLE_OUTPUT_BUS` is `n`
+(`1..=count`) writes its main output into `buffers[n - 1]` instead of a CLAP audio output port,
+leaving CLAP audio output ports strictly for musical outputs (e.g. `Main`, `InsA`, `InsB`).
 
 ## Ringing out: what the player hears
 
@@ -156,7 +173,7 @@ instrument for draft 4:
 
 ```cpp
 const oscairn_plugin_sound_snapshots_t soundSnapshots{Synth::prepareSnapshot, Synth::setRingOut,
-    Synth::chokeRetiring, Synth::saveSound, Synth::soundValues};
+    Synth::chokeRetiring, Synth::saveSound, Synth::soundValues, nullptr, nullptr};
 // in get_extension:
 if (!strcmp(id, OSCAIRN_EXT_SOUND_SNAPSHOTS)) return &soundSnapshots;
 

@@ -10,9 +10,11 @@ int main(int argc, char** argv)
     Plugin plugin(argv[1], "org.oscairn.example.sound-snapshots");
     const auto* sounds = plugin.extension<oscairn_plugin_sound_contexts_t>(OSCAIRN_EXT_SOUND_CONTEXTS);
     const auto* snaps = plugin.extension<oscairn_plugin_sound_snapshots_t>(OSCAIRN_EXT_SOUND_SNAPSHOTS);
-    check(sounds && snaps && snaps->prepare, "sound-contexts and sound-snapshots/draft-4 are both offered");
+    check(sounds && snaps && snaps->prepare, "sound-contexts and sound-snapshots/draft-5 are both offered");
     check(snaps && (snaps->ring_out != nullptr) == (snaps->choke_retiring != nullptr),
           "ring_out and choke_retiring come together (the host refuses one without the other)");
+    check(snaps && (snaps->context_bus_count != nullptr) == (snaps->context_outputs != nullptr),
+          "context_bus_count and context_outputs come together (the host refuses one without the other)");
     if(!sounds || !snaps) return finish("oscairn-example-sound-snapshots");
 
     char message[256]{};

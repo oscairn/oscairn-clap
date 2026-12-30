@@ -310,7 +310,7 @@ namespace
     // Requirement 1: native sound contexts, with their state.
     const oscairn_plugin_sound_contexts_t soundContexts{Synth::capacity, Synth::get, Synth::prepare, Synth::select, Synth::discard, &snapshot, nullptr};
     // Requirement 2: draft 4's save_sound and sound_values, which the SDK builds from alone/patchValues.
-    const oscairn_plugin_sound_snapshots_t soundSnapshots{Synth::prepareSnapshot, Synth::setRingOut, Synth::chokeRetiring, Synth::saveSound, Synth::soundValues};
+    const oscairn_plugin_sound_snapshots_t soundSnapshots{Synth::prepareSnapshot, Synth::setRingOut, Synth::chokeRetiring, Synth::saveSound, Synth::soundValues, nullptr, nullptr};
 
     const clap_plugin_t* create()
     {
